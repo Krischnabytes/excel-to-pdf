@@ -36,7 +36,7 @@ def convert():
         file.save(input_path)
 
         result = subprocess.run(
-            ['libreoffice', '--headless', '--convert-to', 'pdf',
+            [r'C:\Program Files\LibreOffice\program\soffice.exe', '--headless', '--convert-to', 'pdf',
              '--outdir', tmpdir, input_path],
             capture_output=True, text=True, timeout=60
         )
