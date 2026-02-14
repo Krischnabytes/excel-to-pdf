@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Excel → PDF Converter</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;800&family=DM+Sans:wght@300;400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :root {
+        --bg: #0a0a0f;
+        --surface: #12121a;
+        --border: #1e1e2e;
+        --accent: #00e5a0;
+        --accent2: #7b61ff;
+        --text: #e8e8f0;
+        --muted: #6b6b8a;
+      }
+
+      body {
+        font-family: "DM Sans", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem;
+        overflow-x: hidden;
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        top: -40%;
+        left: -20%;
+        width: 80vw;
+        height: 80vw;
+        background: radial-gradient(
+          circle,
+          rgba(0, 229, 160, 0.04) 0%,
+          transparent 70%
+        );
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      body::after {
+        content: "";
+        position: fixed;
+        bottom: -40%;
+        right: -20%;
+        width: 70vw;
+        height: 70vw;
+        background: radial-gradient(
+          circle,
+          rgba(123, 97, 255, 0.05) 0%,
+          transparent 70%
+        );
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      .container {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        max-width: 560px;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(0, 229, 160, 0.08);
+        border: 1px solid rgba(0, 229, 160, 0.2);
+        color: var(--accent);
+        font-size: 0.7rem;
+        font-weight: 500;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        padding: 5px 12px;
+        border-radius: 100px;
+        margin-bottom: 1.5rem;
+      }
+
+      .badge::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        background: var(--accent);
+        border-radius: 50%;
+        animation: pulse 2s infinite;
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.3;
+        }
+      }
+
+      h1 {
+        font-family: "Syne", sans-serif;
+        font-size: clamp(2.2rem, 6vw, 3.2rem);
+        font-weight: 800;
+        line-height: 1.1;
+        margin-bottom: 0.8rem;
+        letter-spacing: -0.02em;
+      }
+
+      h1 span {
+        background: linear-gradient(
+          135deg,
+          var(--accent) 0%,
+          var(--accent2) 100%
+        );
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+
+      .subtitle {
+        color: var(--muted);
+        font-size: 1rem;
+        font-weight: 300;
+        margin-bottom: 2.5rem;
+        line-height: 1.6;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 2rem;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          rgba(0, 229, 160, 0.3),
+          transparent
+        );
+      }
+
+      .drop-zone {
+        border: 2px dashed var(--border);
+        border-radius: 14px;
+        padding: 2.5rem 1.5rem;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.25s ease;
+        position: relative;
+        background: rgba(255, 255, 255, 0.01);
+      }
+
+      .drop-zone:hover,
+      .drop-zone.dragover {
+        border-color: var(--accent);
+        background: rgba(0, 229, 160, 0.04);
+      }
+
+      .drop-zone input[type="file"] {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+        width: 100%;
+        height: 100%;
+      }
+
+      .drop-icon {
+        width: 52px;
+        height: 52px;
+        background: linear-gradient(
+          135deg,
+          rgba(0, 229, 160, 0.12),
+          rgba(123, 97, 255, 0.12)
+        );
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 1rem;
+        font-size: 1.5rem;
+      }
+
+      .drop-zone p {
+        font-size: 0.92rem;
+        color: var(--muted);
+        margin-top: 0.4rem;
+      }
+
+      .drop-zone strong {
+        color: var(--text);
+        font-weight: 500;
+      }
+
+      .file-info {
+        display: none;
+        align-items: center;
+        gap: 12px;
+        background: rgba(0, 229, 160, 0.06);
+        border: 1px solid rgba(0, 229, 160, 0.15);
+        border-radius: 12px;
+        padding: 12px 16px;
+        margin-top: 1rem;
+      }
+
+      .file-info.show {
+        display: flex;
+      }
+
+      .file-icon {
+        font-size: 1.4rem;
+        flex-shrink: 0;
+      }
+
+      .file-details {
+        flex: 1;
+        overflow: hidden;
+      }
+
+      .file-name {
+        font-size: 0.88rem;
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .file-size {
+        font-size: 0.75rem;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+
+      .remove-btn {
+        background: none;
+        border: none;
+        color: var(--muted);
+        cursor: pointer;
+        font-size: 1.1rem;
+        padding: 4px;
+        border-radius: 6px;
+        transition: color 0.2s;
+        flex-shrink: 0;
+      }
+
+      .remove-btn:hover {
+        color: #ff6b6b;
+      }
+
+      .convert-btn {
+        width: 100%;
+        margin-top: 1.2rem;
+        padding: 14px;
+        background: linear-gradient(135deg, var(--accent), var(--accent2));
+        color: #0a0a0f;
+        font-family: "Syne", sans-serif;
+        font-weight: 600;
+        font-size: 0.95rem;
+        letter-spacing: 0.04em;
+        border: none;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: all 0.25s ease;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .convert-btn:hover:not(:disabled) {
+        transform: translateY(-1px);
+        box-shadow: 0 8px 24px rgba(0, 229, 160, 0.25);
+      }
+
+      .convert-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+
+      .progress-wrap {
+        display: none;
+        margin-top: 1.2rem;
+      }
+
+      .progress-wrap.show {
+        display: block;
+      }
+
+      .progress-label {
+        font-size: 0.8rem;
+        color: var(--muted);
+        margin-bottom: 8px;
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .progress-bar {
+        height: 4px;
+        background: var(--border);
+        border-radius: 100px;
+        overflow: hidden;
+      }
+
+      .progress-fill {
+        height: 100%;
+        background: linear-gradient(90deg, var(--accent), var(--accent2));
+        border-radius: 100px;
+        width: 0%;
+        transition: width 0.4s ease;
+        animation: shimmer 1.5s infinite;
+      }
+
+      @keyframes shimmer {
+        0% {
+          filter: brightness(1);
+        }
+        50% {
+          filter: brightness(1.3);
+        }
+        100% {
+          filter: brightness(1);
+        }
+      }
+
+      .error-msg {
+        display: none;
+        background: rgba(255, 107, 107, 0.08);
+        border: 1px solid rgba(255, 107, 107, 0.2);
+        color: #ff6b6b;
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: 0.85rem;
+        margin-top: 1rem;
+      }
+
+      .error-msg.show {
+        display: block;
+      }
+
+      .features {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-top: 1.5rem;
+      }
+
+      .feature {
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 12px;
+        text-align: center;
+      }
+
+      .feature-icon {
+        font-size: 1.2rem;
+        margin-bottom: 6px;
+      }
+
+      .feature p {
+        font-size: 0.72rem;
+        color: var(--muted);
+        line-height: 1.4;
+      }
+
+      .footer {
+        margin-top: 2rem;
+        text-align: center;
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="badge">Free Converter</div>
+      <h1>Excel to <span>PDF</span><br />in seconds</h1>
+      <p class="subtitle">
+        Upload your spreadsheet and get a perfectly formatted PDF — free,
+        private, no signup.
+      </p>
+
+      <div class="card">
+        <div class="drop-zone" id="dropZone">
+          <input type="file" id="fileInput" accept=".xlsx,.xls" />
+          <div class="drop-icon">📊</div>
+          <strong>Drop your Excel file here</strong>
+          <p>or click to browse &nbsp;·&nbsp; .xlsx &amp; .xls supported</p>
+        </div>
+
+        <div class="file-info" id="fileInfo">
+          <span class="file-icon">📄</span>
+          <div class="file-details">
+            <div class="file-name" id="fileName">—</div>
+            <div class="file-size" id="fileSize">—</div>
+          </div>
+          <button class="remove-btn" onclick="removeFile()" title="Remove file">
+            ✕
+          </button>
+        </div>
+
+        <div class="error-msg" id="errorMsg"></div>
+
+        <button
+          class="convert-btn"
+          id="convertBtn"
+          onclick="convert()"
+          disabled
+        >
+          Convert to PDF →
+        </button>
+
+        <div class="progress-wrap" id="progressWrap">
+          <div class="progress-label">
+            <span id="progressText">Converting...</span>
+            <span id="progressPct">—</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="features">
+        <div class="feature">
+          <div class="feature-icon">🎨</div>
+          <p>Fonts &amp; colors preserved</p>
+        </div>
+        <div class="feature">
+          <div class="feature-icon">🔒</div>
+          <p>Files deleted after conversion</p>
+        </div>
+        <div class="feature">
+          <div class="feature-icon">📑</div>
+          <p>All sheets converted</p>
+        </div>
+      </div>
+
+      <p class="footer">No signup · No watermarks · No limits</p>
+    </div>
+
+    <script>
+      let selectedFile = null;
+
+      const dropZone = document.getElementById("dropZone");
+      const fileInput = document.getElementById("fileInput");
+      const fileInfo = document.getElementById("fileInfo");
+      const convertBtn = document.getElementById("convertBtn");
+      const errorMsg = document.getElementById("errorMsg");
+
+      fileInput.addEventListener("change", (e) =>
+        handleFile(e.target.files[0]),
+      );
+
+      dropZone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropZone.classList.add("dragover");
+      });
+      dropZone.addEventListener("dragleave", () =>
+        dropZone.classList.remove("dragover"),
+      );
+      dropZone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropZone.classList.remove("dragover");
+        handleFile(e.dataTransfer.files[0]);
+      });
+
+      function handleFile(file) {
+        if (!file) return;
+        const ext = file.name.split(".").pop().toLowerCase();
+        if (!["xlsx", "xls"].includes(ext)) {
+          showError("Only .xlsx and .xls files are supported.");
+          return;
+        }
+        hideError();
+        selectedFile = file;
+        document.getElementById("fileName").textContent = file.name;
+        document.getElementById("fileSize").textContent = formatSize(file.size);
+        fileInfo.classList.add("show");
+        convertBtn.disabled = false;
+      }
+
+      function removeFile() {
+        selectedFile = null;
+        fileInput.value = "";
+        fileInfo.classList.remove("show");
+        convertBtn.disabled = true;
+        hideError();
+      }
+
+      function formatSize(bytes) {
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+        return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+      }
+
+      async function convert() {
+        if (!selectedFile) return;
+
+        convertBtn.disabled = true;
+        hideError();
+        showProgress(10, "Uploading...");
+
+        const formData = new FormData();
+        formData.append("file", selectedFile);
+
+        try {
+          showProgress(40, "Converting...");
+          const response = await fetch("/convert", {
+            method: "POST",
+            body: formData,
+          });
+          showProgress(80, "Preparing download...");
+
+          if (!response.ok) {
+            const data = await response.json();
+            throw new Error(data.error || "Conversion failed");
+          }
+
+          const blob = await response.blob();
+          showProgress(100, "Done!");
+
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = selectedFile.name.replace(/\.(xlsx|xls)$/i, ".pdf");
+          a.click();
+          URL.revokeObjectURL(url);
+
+          setTimeout(() => {
+            hideProgress();
+            convertBtn.disabled = false;
+          }, 1500);
+        } catch (err) {
+          hideProgress();
+          showError(err.message);
+          convertBtn.disabled = false;
+        }
+      }
+
+      function showProgress(pct, text) {
+        document.getElementById("progressWrap").classList.add("show");
+        document.getElementById("progressFill").style.width = pct + "%";
+        document.getElementById("progressText").textContent = text;
+        document.getElementById("progressPct").textContent = pct + "%";
+      }
+
+      function hideProgress() {
+        document.getElementById("progressWrap").classList.remove("show");
+        document.getElementById("progressFill").style.width = "0%";
+      }
+
+      function showError(msg) {
+        errorMsg.textContent = "⚠ " + msg;
+        errorMsg.classList.add("show");
+      }
+
+      function hideError() {
+        errorMsg.classList.remove("show");
+      }
+    </script>
+  </body>
+</html>
